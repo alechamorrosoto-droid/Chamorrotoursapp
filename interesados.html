@@ -1,0 +1,584 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gestor de tours</title>
+<style>
+  :root { --verde:#0f5c52; --verde-claro:#e3f1ec; --ok:#1f8a4c; --ok-bg:#dff3e6; --falta:#b4570b; --falta-bg:#fdecd9; --gris:#6b7280; --linea:#e6e1d6; --fondo:#f6f2ea; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; background:var(--fondo); color:#1d2a24; }
+  header { background:var(--verde); color:#fff; padding:18px 18px 16px; position:sticky; top:0; z-index:5; }
+  header h1, header p { max-width:620px; margin-left:auto; margin-right:auto; }
+  header h1 { margin-top:0; margin-bottom:0; font-size:22px; }
+  header p { margin:4px auto 0; font-size:14px; opacity:.85; }
+  main { padding:14px 14px 110px; max-width:620px; margin:0 auto; }
+  .card { background:#fff; border:1px solid var(--linea); border-radius:16px; margin-bottom:12px; overflow:hidden; }
+  .top { display:flex; align-items:center; gap:12px; padding:14px 16px; cursor:pointer; }
+  .top .info { flex:1; min-width:0; }
+  .nombre { font-size:17px; font-weight:700; }
+  .sub { font-size:13px; color:var(--gris); margin-top:3px; }
+  .estado { font-size:14px; font-weight:700; padding:6px 10px; border-radius:999px; white-space:nowrap; }
+  .estado.ok { background:var(--ok-bg); color:var(--ok); }
+  .estado.falta { background:var(--falta-bg); color:var(--falta); }
+  .estado.nadie { background:#f0f0f0; color:var(--gris); font-weight:600; }
+  .puntos { display:flex; gap:5px; margin-top:8px; flex-wrap:wrap; }
+  .punto { width:14px; height:14px; border-radius:50%; border:2px solid #cfcfcf; }
+  .punto.lleno { background:var(--falta); border-color:var(--falta); }
+  .card.lista .punto.lleno { background:var(--ok); border-color:var(--ok); }
+  .grupos { padding:0 16px 14px; margin-top:-4px; cursor:pointer; }
+  .gr { display:flex; justify-content:space-between; align-items:center; gap:10px; font-size:14px; padding:8px 11px; border-radius:10px; background:#f3f5f4; margin-top:6px; }
+  .gr b { font-weight:700; }
+  .gr .gc { color:var(--gris); font-size:13px; text-align:right; }
+  .gr.conf { background:var(--ok-bg); }
+  .gr.conf .gc { color:var(--ok); font-weight:700; }
+  .gr.esp { background:transparent; border:1px dashed var(--linea); }
+  .gente { border-top:1px solid var(--linea); display:none; }
+  .card.abierta .grupos { display:none; }
+  .acciones > .otroHostel:first-child { margin-top:0; }
+  .sec { background:#f3f5f4; padding:8px 16px; font-size:13px; font-weight:700; color:#374151; border-bottom:1px solid var(--linea); }
+  .sec.conf { background:var(--ok-bg); color:var(--ok); }
+  .sec.esp { background:#faf8f3; color:var(--gris); }
+  .card.abierta .gente { display:block; }
+  .persona { padding:12px 16px; border-bottom:1px solid #f1ede4; }
+  .fila1 { display:flex; align-items:center; gap:10px; }
+  .acciones { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }
+  .avisa { background:#25d366; color:#fff; text-decoration:none; font-weight:700; font-size:13px; padding:9px 11px; border-radius:10px; }
+  .avisa.gris { background:#eef0f2; color:#374151; }
+  .marcar { border:1.5px solid var(--verde); background:#fff; color:var(--verde); font-weight:700; font-size:13px; padding:8px 11px; border-radius:10px; font-family:inherit; }
+  .marcar.hecho { border-color:var(--linea); color:var(--gris); font-weight:600; }
+  .pago { white-space:nowrap; font-size:12px; font-weight:700; padding:2px 8px; border-radius:999px; margin-left:4px; }
+  .pago.si { background:var(--ok-bg); color:var(--ok); }
+  .pago.no { background:var(--falta-bg); color:var(--falta); }
+  .estado.conf { background:var(--verde); color:#fff; }
+  .persona:last-child { border-bottom:0; }
+  .persona .datos { flex:1; min-width:0; font-size:14px; }
+  .persona b { font-size:15px; }
+  .persona .det { color:var(--gris); font-size:13px; margin-top:2px; }
+  .wa { background:#25d366; color:#fff; text-decoration:none; font-weight:700; font-size:13px; padding:8px 11px; border-radius:10px; white-space:nowrap; }
+  .quitar { background:none; border:1px solid var(--linea); color:var(--gris); font-size:12px; padding:7px 9px; border-radius:10px; }
+  .quitar.seguro { background:#fde2e2; color:#b42318; border-color:#f5b5b5; }
+  .avisar { display:block; width:calc(100% - 32px); border:0; font-family:inherit; margin:10px 16px 2px; text-align:center; background:#25d366; color:#fff; text-decoration:none; font-weight:700; font-size:15px; padding:11px; border-radius:12px; }
+  .vacio { padding:12px 16px; color:var(--gris); font-size:14px; }
+  .boton { position:fixed; left:50%; transform:translateX(-50%); bottom:18px; width:calc(100% - 28px); max-width:592px; background:var(--verde); color:#fff; border:0; border-radius:16px; font-size:18px; font-weight:700; padding:17px; box-shadow:0 6px 18px rgba(0,0,0,.18); }
+  .velo { position:fixed; top:0; right:0; bottom:0; left:0; background:rgba(0,0,0,.4); display:none; z-index:20; }
+  .velo.ver { display:block; }
+  .hojaform { position:fixed; left:0; right:0; bottom:0; background:#fff; border-radius:20px 20px 0 0; padding:18px 16px 24px; max-height:92vh; overflow:auto; transform:translateY(100%); transition:transform .25s; z-index:21; max-width:620px; margin:0 auto; }
+  .hojaform.ver { transform:translateY(0); }
+  .hojaform h2 { margin:0 0 12px; font-size:20px; }
+  label.t { display:block; font-size:14px; font-weight:700; margin:14px 0 7px; }
+  .chips { display:flex; flex-wrap:wrap; gap:8px; }
+  .chip { border:1.5px solid var(--linea); background:#fff; border-radius:12px; padding:10px 12px; font-size:15px; }
+  .chip.sel { background:var(--verde); border-color:var(--verde); color:#fff; font-weight:700; }
+  input[type=text], input[type=tel], input[type=date] { width:100%; font-size:16px; padding:12px; border:1.5px solid var(--linea); border-radius:12px; background:#fff; font-family:inherit; }
+  .fila { display:flex; gap:10px; }
+  .fila > div { flex:1; }
+  .ayuda { font-size:12px; color:var(--gris); margin-top:5px; }
+  .contador { display:flex; align-items:center; gap:14px; }
+  .contador button { width:46px; height:46px; border-radius:12px; border:1.5px solid var(--linea); background:#fff; font-size:22px; }
+  .contador span { font-size:22px; font-weight:700; min-width:28px; text-align:center; }
+  .guardar { width:100%; margin-top:20px; background:var(--verde); color:#fff; border:0; border-radius:14px; font-size:18px; font-weight:700; padding:16px; }
+  .cancelar { width:100%; margin-top:8px; background:none; border:0; color:var(--gris); font-size:15px; padding:10px; }
+  .error { color:#b42318; font-size:14px; margin-top:10px; min-height:18px; }
+  .elegir, .pendientes { max-width:620px; margin:12px auto 0; padding:14px 16px; border-radius:14px; }
+  .elegir { background:#fff; border:1.5px solid var(--verde); }
+  .elegir b { display:block; margin-bottom:10px; }
+  .pendientes { background:#fff4e5; border:1.5px solid #f3c58b; color:#7a3d00; font-weight:700; font-size:15px; cursor:pointer; }
+  .cambiar { color:#fff; text-decoration:underline; background:none; border:0; font-size:14px; padding:0 0 0 6px; font-family:inherit; }
+  .fila.tel select { flex:0 0 132px; font-size:16px; padding:12px 8px; border:1.5px solid var(--linea); border-radius:12px; background:#fff; font-family:inherit; }
+  .fila.tel input { flex:1; }
+  .otroHostel { font-size:12px; color:var(--gris); margin-top:8px; }
+  .hecho-aviso { font-size:12px; font-weight:700; color:var(--ok); align-self:center; }
+  .avisa.pend { box-shadow:0 0 0 3px #ffd59a; }
+  .cargando { text-align:center; color:var(--gris); padding:30px 0; }
+  /* Computadora de la recepción: dos columnas, botón arriba a la derecha y formulario en el centro */
+  @media (min-width: 960px) {
+    header { padding:20px 32px 18px; }
+    header h1, header p, .pendientes, .elegir { max-width:1180px; }
+    header h1 { font-size:26px; }
+    main { max-width:1244px; padding:18px 32px 50px; display:grid; grid-template-columns:1fr 1fr; gap:16px; align-items:start; }
+    main > .cargando { grid-column:1 / -1; }
+    .card { margin-bottom:0; }
+    .card.abierta { grid-column:1 / -1; }
+    .nombre { font-size:19px; }
+    .sub { font-size:14px; }
+    .gr { font-size:15px; }
+    .gr .gc { font-size:14px; }
+    .top:hover, .grupos:hover { background:#fcfbf8; }
+    .avisa:hover, .avisar:hover { filter:brightness(.95); }
+    .avisar { width:auto; max-width:340px; display:inline-block; padding:10px 22px; }
+    .marcar, .quitar, .avisar, .chip, .cambiar { cursor:pointer; }
+    .boton { left:auto; right:max(32px, calc((100vw - 1180px) / 2 + 32px)); top:18px; bottom:auto; transform:none; width:auto; max-width:none;
+      padding:12px 22px; font-size:16px; background:#fff; color:var(--verde); box-shadow:none; z-index:6; cursor:pointer; }
+    .hojaform { top:50%; bottom:auto; left:50%; right:auto; width:640px; border-radius:18px; max-height:90vh; margin:0;
+      transform:translate(-50%, -48%); opacity:0; visibility:hidden; transition:opacity .2s, transform .2s, visibility .2s; }
+    .hojaform.ver { transform:translate(-50%, -50%); opacity:1; visibility:visible; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>Gestor de tours</h1>
+  <p id="soyDe">Casa Wolaba · Kalunay · La Tribu · El Clan</p>
+</header>
+<div id="elegir" class="elegir" style="display:none">
+  <b>¿De qué hostel eres?</b>
+  <div class="chips" id="fMiHostel"></div>
+  <div class="ayuda">Así sabemos cuáles huéspedes te toca avisar. Solo se pregunta la primera vez en esta computadora o celular.</div>
+</div>
+<div id="pendientes" class="pendientes" style="display:none"></div>
+<main id="lista"><div class="cargando">Cargando…</div></main>
+<button class="boton" id="abrir">+ Anotar interesado</button>
+
+<div class="velo" id="velo"></div>
+<div class="hojaform" id="form">
+  <h2>Anotar interesado</h2>
+  <label class="t">Tour</label>
+  <div class="chips" id="fTour"></div>
+  <label class="t">¿Cuántas personas?</label>
+  <div class="contador"><button type="button" id="menos">−</button><span id="fPers">1</span><button type="button" id="mas">+</button></div>
+  <label class="t">¿Qué días puede?</label>
+  <div class="fila">
+    <div><input type="date" id="fDesde"><div class="ayuda">Desde</div></div>
+    <div><input type="date" id="fHasta"><div class="ayuda">Hasta (si es un solo día, déjalo vacío)</div></div>
+  </div>
+  <label class="t">Nombre</label>
+  <input type="text" id="fNombre" placeholder="Ej: Laura">
+  <label class="t">WhatsApp</label>
+  <div class="fila tel">
+    <select id="fCod"></select>
+    <input type="tel" id="fWa" placeholder="Número">
+  </div>
+  <input type="tel" id="fWaOtro" placeholder="Número completo con +, ej: +49 151 1234567" style="display:none; margin-top:8px">
+  <div class="ayuda" id="fWaVer"></div>
+  <div id="bloqueHora" style="display:none">
+    <label class="t">¿A qué hora prefiere?</label>
+    <div class="chips" id="fHora"></div>
+  </div>
+  <label class="t">Hostel</label>
+  <div class="chips" id="fHostel"></div>
+  <div class="error" id="fErr"></div>
+  <button class="guardar" id="guardar">Guardar</button>
+  <button class="cancelar" id="cancelar">Cancelar</button>
+</div>
+
+<script>
+var OCUPADO = false;
+var DATOS = null, abiertas = {}, sel = { tour: '', hostel: '', pers: 1, hora: '' };
+var HORAS = ['9:00 am', '10:00 am', '11:00 am', '12:00 pm'];
+var PAISES = [['+506','Costa Rica'],['+1','EE.UU./Canadá'],['+44','Reino Unido'],['+49','Alemania'],['+33','Francia'],['+34','España'],
+  ['+31','Países Bajos'],['+39','Italia'],['+41','Suiza'],['+43','Austria'],['+32','Bélgica'],['+45','Dinamarca'],['+46','Suecia'],
+  ['+47','Noruega'],['+358','Finlandia'],['+353','Irlanda'],['+351','Portugal'],['+48','Polonia'],['+420','Chequia'],['+972','Israel'],
+  ['+61','Australia'],['+64','Nueva Zelanda'],['+52','México'],['+507','Panamá'],['+505','Nicaragua'],['+57','Colombia'],
+  ['+58','Venezuela'],['+593','Ecuador'],['+51','Perú'],['+56','Chile'],['+54','Argentina'],['+598','Uruguay'],['+55','Brasil'],
+  ['+81','Japón'],['+82','Corea del Sur'],['+86','China'],['+91','India'],['+27','Sudáfrica'],['otro','Otro país']];
+var MI_HOSTEL = '';
+try { MI_HOSTEL = localStorage.getItem('miHostel') || ''; } catch (e) {}
+function guardarMiHostel(h) { MI_HOSTEL = h; try { localStorage.setItem('miHostel', h); } catch (e) {} }
+// Arma el número internacional: código de país + número, sin el 0 inicial que usan algunos países
+function armarNumero() {
+  var cod = document.getElementById('fCod').value;
+  if (cod === 'otro') {
+    var o = document.getElementById('fWaOtro').value.trim();
+    var d = o.replace(/[^0-9]/g, '');
+    return d.length >= 7 ? '+' + d : '';
+  }
+  var n = document.getElementById('fWa').value.replace(/[^0-9]/g, '').replace(/^0+/, '');
+  if (n.indexOf(cod.slice(1)) === 0 && n.length > cod.length + 6) n = n.slice(cod.length - 1);
+  return n.length >= 6 ? cod + ' ' + n : '';
+}
+function verNumero() {
+  var otro = document.getElementById('fCod').value === 'otro';
+  document.getElementById('fWa').style.display = otro ? 'none' : '';
+  document.getElementById('fWaOtro').style.display = otro ? '' : 'none';
+  var n = armarNumero();
+  document.getElementById('fWaVer').textContent = n ? 'Se guarda como ' + n : '';
+}
+// Qué mensaje le toca a este cliente ahora
+function avisoQueToca(p, g) {
+  if (!p.pagado) return 'pagar';
+  return g.confirmado ? 'confirmado' : 'recibido';
+}
+function tourPorNombre(n) { return DATOS.tours.filter(function(t){ return t.nombre === n; })[0] || {}; }
+// La hora del grupo: la fija del tour, o la que más pidieron los del grupo
+function horaGrupo(t, gente) {
+  if (t.hora) return t.hora;
+  var votos = {}, fijas = {}, hayFija = false;
+  gente.forEach(function(f){ var h = fijoHora(f); if (h) { fijas[h] = (fijas[h] || 0) + Number(f.personas); hayFija = true; } });
+  if (hayFija) { var mf = ''; Object.keys(fijas).forEach(function(x){ if (!mf || fijas[x] > fijas[mf]) mf = x; }); return mf; }
+  gente.forEach(function(f){ if (f.hora) votos[f.hora] = (votos[f.hora] || 0) + Number(f.personas); });
+  var mejor = '';
+  HORAS.forEach(function(x){ if (votos[x] && (!mejor || votos[x] > votos[mejor])) mejor = x; });
+  return mejor;
+}
+var DIAS = ['dom','lun','mar','mié','jue','vie','sáb'];
+
+function hoyISO() { var d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0,10); }
+function sumar(iso, n) { var d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() + n); return d.toISOString().slice(0,10); }
+function bonito(iso) { var d = new Date(iso + 'T12:00:00'); return DIAS[d.getDay()] + ' ' + d.getDate() + '/' + (d.getMonth()+1); }
+function copiar(texto) {
+  try {
+    var ta = document.createElement('textarea');
+    ta.value = texto; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.top = '-1000px';
+    document.body.appendChild(ta); ta.select(); ta.setSelectionRange(0, texto.length);
+    document.execCommand('copy'); document.body.removeChild(ta);
+  } catch (e) {}
+  try { if (navigator.clipboard) { var pr = navigator.clipboard.writeText(texto); if (pr && pr.catch) pr.catch(function(){}); } } catch (e) {}
+}
+// Navegadores viejos (Safari de Mac antes de 2021) no traen calendario: aceptan 5/12/2026 escrito a mano
+var SIN_CALENDARIO = (function(){ var i = document.createElement('input'); i.setAttribute('type', 'date'); i.value = 'x'; return i.value === 'x'; })();
+function leerFecha(id) {
+  var v = document.getElementById(id).value.trim();
+  if (!v || /^\d{4}-\d{2}-\d{2}$/.test(v)) return v;
+  var m = v.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})$/);
+  if (!m) return 'mal';
+  var a = m[3].length === 2 ? '20' + m[3] : m[3];
+  return a + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[1]).slice(-2);
+}
+function numero(t) { var s = String(t).trim(), n = s.replace(/[^0-9]/g, ''); return (s.charAt(0) !== '+' && n.length === 8) ? '506' + n : n; }
+function esc(s) { return String(s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+
+// --- PEGA AQUÍ EL LINK DE TU APPS SCRIPT (termina en /exec). Si está vacío, la página muestra datos de prueba. ---
+var API_URL = 'https://script.google.com/macros/s/AKfycbwQOF_OR4O_lBvjkybGUZ2-kf2Yrtin2JR5WpChZTwRC2hRKLhvyNij_ZcEj4AKPxcscg/exec';
+
+function llamar(fn, arg, ok) {
+  if (!API_URL) { ok(demo(fn, arg)); return; }
+  var pedido = fn === 'obtenerDatos'
+    ? fetch(API_URL + '?t=' + Date.now(), { cache: 'no-store' })
+    : fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(fn === 'agregar' ? { accion: 'agregar', datos: arg } : fn === 'pagado' ? { accion: 'pagado', id: arg.id, valor: arg.valor, fijo: arg.fijo } : fn === 'avisado' ? { accion: 'avisado', id: arg.id, tipo: arg.tipo, fijo: arg.fijo } : { accion: 'borrar', id: arg }) });
+  pedido.then(function(r){ return r.json(); }).then(ok).catch(function(){ alerta('No se pudo conectar. Revisa el internet y vuelve a intentar.'); });
+}
+var DEMO = null;
+function demo(fn, arg) {
+  if (!DEMO) {
+    var h = hoyISO();
+    DEMO = { tours: [{nombre:'Kayak',minimo:3,hora:'',salida:'Casa Wolaba'},{nombre:'Cacao + plantas medicinales + cataratas',minimo:4,juntos:3,hora:'',salida:'Casa Wolaba'},{nombre:'Cataratas',minimo:2,hora:'',salida:'Casa Wolaba'},{nombre:'Caminata nocturna',minimo:2,hora:'6:00 pm',salida:'Kalunay'},{nombre:'Clases de surf',minimo:1,hora:'',salida:''},{nombre:'Tour de playas',minimo:2,hora:'',salida:'Casa Wolaba, La Tribu o El Clan'}],
+      hostels: ['Casa Wolaba','Kalunay','La Tribu','El Clan'],
+      grupo: 'https://chat.whatsapp.com/IUW8iNdKfsU7vK0tb1Cfje',
+      filas: [
+        {id:'a1',tour:'Cacao + plantas medicinales + cataratas',desde:sumar(h,1),hasta:sumar(h,3),personas:1,nombre:'Tom',whatsapp:'+1 555 0101',hostel:'Kalunay',hora:'10:00 am'},
+        {id:'a2',tour:'Cacao + plantas medicinales + cataratas',desde:sumar(h,3),hasta:sumar(h,3),personas:2,nombre:'Ana y Luis',whatsapp:'+34 600 000 000',hostel:'La Tribu',hora:'9:00 am'},
+        {id:'a3',tour:'Kayak',desde:sumar(h,2),hasta:sumar(h,4),personas:2,nombre:'Mia',whatsapp:'+49 151 0000',hostel:'El Clan',hora:'11:00 am'},
+        {id:'a4',tour:'Caminata nocturna',desde:sumar(h,0),hasta:sumar(h,0),personas:1,nombre:'Jonas',whatsapp:'+31 6 0000 0000',hostel:'Casa Wolaba'}
+      ] };
+  }
+  if (fn === 'agregar') { arg.id = 'x' + Math.random().toString(36).slice(2,7); arg.hasta = arg.hasta || arg.desde; DEMO.filas.push(arg); }
+  if (fn === 'avisado') { DEMO.filas.forEach(function(f){ if (f.id === arg.id) { f.aviso = arg.tipo; if (arg.tipo === 'espera') f.fijo = ''; else if (arg.fijo && !f.fijo) f.fijo = arg.fijo; } }); }
+  if (fn === 'pagado') { DEMO.filas.forEach(function(f){ if (f.id === arg.id) { f.pagado = arg.valor; if (arg.valor && arg.fijo && !f.fijo) f.fijo = arg.fijo; if (!arg.valor && (!f.aviso || f.aviso === 'espera')) f.fijo = ''; } }); }
+  if (fn === 'borrar') { DEMO.filas = DEMO.filas.filter(function(f){ return f.id !== arg; }); }
+  return JSON.parse(JSON.stringify(DEMO));
+}
+
+// --- cálculo: los grupos de cada tour en los próximos 30 días ---
+// El mejor día de una lista de personas. Si alguien ya pagó, gana el día de los que pagaron.
+// Si a la persona ya se le avisó un día (o ya pagó), queda fija en ese día y hora
+function rango(f) { var x = String(f.fijo || '').split('|')[0]; return x ? { d: x, h: x } : { d: f.desde, h: f.hasta || f.desde }; }
+function fijoHora(f) { return String(f.fijo || '').split('|')[1] || ''; }
+function puede(f, dia) { var r = rango(f); return r.d <= dia && r.h >= dia; }
+function textoMinimo(t) { return 'Mínimo ' + t.minimo + (t.minimo == 1 ? ' persona' : ' personas') + (t.juntos ? ' (' + t.juntos + ' si reservan juntos)' : ''); }
+function juntos(tour, f) { return tour.juntos > 0 && Number(f.personas) >= tour.juntos; }
+function mejorDia(gente, tour) {
+  var hoy = hoyISO(), tope = sumar(hoy, 365), dias = {};
+  gente.forEach(function(f){ var r = rango(f), d = r.d < hoy ? hoy : r.d, n = 0;
+    while (d <= r.h && d <= tope && n < 400) { dias[d] = 1; d = sumar(d, 1); n++; } });
+  var mejor = { dia: '', total: 0, pagados: 0, fijos: 0 };
+  Object.keys(dias).sort().forEach(function(dia){
+    var total = 0, pagados = 0, fijos = 0;
+    var grande = false;
+    gente.forEach(function(f){ if (puede(f, dia)) { var n = Number(f.personas); total += n; if (f.pagado) pagados += n; if (f.fijo) fijos += n; if (tour && juntos(tour, f)) grande = true; } });
+    if (tour && total < tour.minimo && !grande) return;
+    if (pagados > mejor.pagados || (pagados === mejor.pagados && (fijos > mejor.fijos || (fijos === mejor.fijos && total > mejor.total))))
+      mejor = { dia: dia, total: total, pagados: pagados, fijos: fijos };
+  });
+  return mejor;
+}
+// Arma todos los grupos posibles: el mejor día primero, y con los que sobran se busca otro día
+function analizar(tour) {
+  var hoy = hoyISO();
+  var gente = DATOS.filas.filter(function(f){ return f.tour === tour.nombre && rango(f).h >= hoy; });
+  gente.sort(function(a,b){ return a.desde < b.desde ? -1 : 1; });
+  var resto = gente.slice(), grupos = [];
+  while (resto.length) {
+    var m = mejorDia(resto, tour);
+    if (!m.dia) break;
+    var miembros = resto.filter(function(f){ return puede(f, m.dia); });
+    var pagaron = 0, hayJuntos = false, juntosPago = false;
+    miembros.forEach(function(f){ if (f.pagado) pagaron += Number(f.personas); if (juntos(tour, f)) { hayJuntos = true; if (f.pagado) juntosPago = true; } });
+    grupos.push({ dia: m.dia, total: m.total, miembros: miembros, pagaron: pagaron, minimo: hayJuntos ? tour.juntos : tour.minimo,
+      confirmado: pagaron >= tour.minimo || juntosPago, hora: horaGrupo(tour, miembros) });
+    resto = resto.filter(function(f){ return miembros.indexOf(f) < 0; });
+  }
+  grupos.sort(function(a,b){ return a.dia < b.dia ? -1 : 1; });
+  var esperando = mejorDia(resto);
+  return { gente: gente, grupos: grupos, resto: resto, esperando: esperando, lista: grupos.length > 0,
+    confirmado: grupos.length > 0 && grupos.every(function(g){ return g.confirmado; }),
+    grupoDe: function(p){ return grupos.filter(function(g){ return g.miembros.indexOf(p) >= 0; })[0] || null; } };
+}
+
+var DIAS_EN = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'], MESES_EN = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+function bonitoEN(iso) { var d = new Date(iso + 'T12:00:00'); return DIAS_EN[d.getDay()] + ', ' + MESES_EN[d.getMonth()] + ' ' + d.getDate(); }
+// En la computadora se abre directo WhatsApp Web, siempre en la misma pestaña (para no llenar el navegador de pestañas).
+// En el celular se abre la app de WhatsApp.
+var EN_PC = (function(){ try { return window.matchMedia('(pointer:fine)').matches && !/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent); } catch (e) { return false; } })();
+var WA_DESTINO = EN_PC ? 'whatsapp_web' : '_blank';
+function waUrl(num, texto) {
+  if (EN_PC) return 'https://web.whatsapp.com/send?' + (num ? 'phone=' + num : '') + (texto ? (num ? '&' : '') + 'text=' + encodeURIComponent(texto) : '');
+  return 'https://wa.me/' + (num || '') + (texto ? '?text=' + encodeURIComponent(texto) : '');
+}
+function btnWa(num, texto, etiqueta, clase, id, tipo, fijo) {
+  return '<a class="avisa ' + (clase || '') + '" data-id="' + esc(id || '') + '" data-tipo="' + esc(tipo || '') + '" data-fijo="' + esc(fijo || '') + '" href="' + waUrl(num, texto) + '" target="' + WA_DESTINO + '">' + etiqueta + '</a>';
+}
+// Mensajes para el cliente, en español e inglés
+function msg(tipo, p, t, dia, faltan) {
+  var n = p.nombre, tour = t.nombre, es = bonito(dia), en = bonitoEN(dia), h = p.hostel;
+  var salES = (t.hora ? ' Sale a las ' + t.hora : '') + (t.salida ? (t.hora ? ' desde ' : ' Sale desde ') + t.salida : '') + (t.hora || t.salida ? '.' : '');
+  var salEN = (t.hora ? ' It leaves at ' + t.hora : '') + (t.salida ? (t.hora ? ' from ' : ' It leaves from ') + t.salida : '') + (t.hora || t.salida ? '.' : '');
+  if (tipo === 'pagar' && t.conf) return '¡Hola ' + n + '! El tour de ' + tour + ' del ' + es + ' ya está confirmado. Pasa a pagar a la recepción de ' + h + ' para apartar tu lugar.' + salES + '\n\n' +
+    'Hi ' + n + '! The ' + tour + ' tour on ' + en + ' is confirmed. Please stop by the ' + h + ' front desk to pay and save your spot.' + salEN;
+  if (tipo === 'pagar') return '¡Hola ' + n + '! Ya se completó el grupo para ' + tour + ' el ' + es + '. Pasa a pagar a la recepción de ' + h + ' para apartar tu lugar.' + salES + ' El tour se confirma cuando hayan pagado al menos ' + t.minimo + (t.minimo == 1 ? ' persona' : ' personas') + '; si no se completa, te devolvemos tu dinero.\n\n' +
+    'Hi ' + n + '! The group for ' + tour + ' on ' + en + ' is now full. Please stop by the ' + h + ' front desk to pay and save your spot.' + salEN + ' The tour is confirmed once at least ' + t.minimo + (t.minimo == 1 ? ' person has' : ' people have') + ' paid. If it doesn’t come together, you’ll get a full refund.';
+  if (tipo === 'recibido') return '¡Gracias, ' + n + '! Recibimos tu pago para ' + tour + ' el ' + es + '. Para confirmar el tour todavía falta' + (faltan > 1 ? 'n ' + faltan + ' personas' : ' 1 persona') + ' por pagar. Apenas paguen, te mandamos la confirmación con el link para guardarlo en tu calendario. Si el grupo no se completa, te devolvemos tu dinero.\n\n' +
+    'Thanks, ' + n + '! We’ve received your payment for ' + tour + ' on ' + en + '. We’re still waiting on ' + faltan + ' more ' + (faltan > 1 ? 'people' : 'person') + ' to pay before the tour is confirmed. As soon as they do, we’ll send you the confirmation with a link to add it to your calendar. If the group doesn’t come together, you’ll get a full refund.';
+  if (tipo === 'confirmado') return '¡Tour confirmado, ' + n + '! ' + tour + ' el ' + es + ': el grupo ya está completo.' + (salES || ' En la recepción te dan la hora y el punto de salida.') + '\n\n' +
+    'Your tour is confirmed, ' + n + '! ' + tour + ' on ' + en + ': the group is all set.' + (salEN || ' The front desk will give you the meeting time and place.') +
+    '\n\nGuárdalo en tu calendario / Add it to your calendar:\nGoogle: ' + linkGoogle(t, dia) + (API_URL ? '\niPhone / Mac / Outlook: ' + API_URL + '?ics=' + encodeURIComponent(p.id) : '');
+  if (tipo === 'espera') return '¡Hola ' + n + '! Una persona del grupo para ' + tour + ' canceló, así que por ahora falta gente. Todavía no pases a pagar: te avisamos apenas se complete el grupo.\n\n' +
+    'Hi ' + n + '! Someone in the ' + tour + ' group canceled, so we’re short on people for now. Please hold off on paying. We’ll let you know as soon as the group is full again.';
+  return 'Hola ' + n + ', el grupo para ' + tour + ' el ' + es + ' no se completó, así que el tour no se va a realizar. Pasa a la recepción de ' + h + ' por tu reembolso. ¡Disculpa las molestias!\n\n' +
+    'Hi ' + n + ', the group for ' + tour + ' on ' + en + ' didn’t come together, so the tour won’t run. Please stop by the ' + h + ' front desk for your refund. Sorry for the trouble!';
+}
+
+// Link para agregar el tour a Google Calendar (hora de Costa Rica)
+function hora24(t) {
+  var m = String(t || '').trim().toLowerCase().match(/^(\d{1,2})(?::(\d{2}))?\s*(am|pm)?$/);
+  if (!m) return null;
+  var h = Number(m[1]), mi = Number(m[2] || 0);
+  if (m[3] === 'pm' && h < 12) h += 12;
+  if (m[3] === 'am' && h === 12) h = 0;
+  return { h: h, m: mi };
+}
+function linkGoogle(t, dia) {
+  var d = dia.replace(/-/g, ''), fechas, h = hora24(t.hora);
+  var dos = function(x){ return ('0' + x).slice(-2); };
+  if (!h) fechas = d + '/' + sumar(dia, 1).replace(/-/g, '');
+  else {
+    var finMin = h.h * 60 + h.m + Math.round((t.duracion || 2) * 60);
+    var diaFin = finMin >= 1440 ? sumar(dia, 1).replace(/-/g, '') : d;
+    finMin = finMin % 1440;
+    fechas = d + 'T' + dos(h.h) + dos(h.m) + '00/' + diaFin + 'T' + dos(Math.floor(finMin / 60)) + dos(finMin % 60) + '00';
+  }
+  return 'https://calendar.google.com/calendar/render?action=TEMPLATE&text=' + encodeURIComponent(t.nombre) +
+    '&dates=' + fechas + '&ctz=America/Costa_Rica' + (t.salida ? '&location=' + encodeURIComponent(t.salida) : '') +
+    '&details=' + encodeURIComponent('Tour confirmado / Tour confirmed\nSale de / Leaves from: ' + (t.salida || 'la recepción / the front desk') +
+      (t.traer ? '\n\nQué traer / What to bring:\n' + t.traer : ''));
+}
+
+function avisoGrupo(t, g, varios) {
+  var nombres = g.miembros.map(function(p){ return '- ' + p.nombre + ' (' + p.personas + ', ' + p.hostel + ')'; }).join('\n');
+  var texto = '¡Hay grupo para ' + t.nombre + '! ' + bonito(g.dia) + (g.hora ? ' ' + g.hora : '') + ': ' + g.total + ' personas.\n' + nombres;
+  return '<button type="button" class="avisar" data-texto="' + esc(texto) + '">Avisar al grupo de WhatsApp' + (varios ? ' (' + bonito(g.dia) + ')' : '') + '</button>';
+}
+
+function pintar() {
+  OCUPADO = false;
+  // Si cambiaron el nombre de un hostel en la hoja, se vuelve a preguntar
+  if (MI_HOSTEL && DATOS.hostels.indexOf(MI_HOSTEL) < 0) guardarMiHostel('');
+  var html = '';
+  var orden = DATOS.tours.map(function(t){ return { t: t, a: analizar(t) }; });
+  orden.sort(function(x,y){ return (y.a.lista - x.a.lista) || (y.a.esperando.total - x.a.esperando.total); });
+  orden.forEach(function(o) {
+    var t = o.t, a = o.a, estado, sub, filasGr = '';
+    if (!a.gente.length) { estado = '<span class="estado nadie">Nadie todavía</span>'; sub = textoMinimo(t); }
+    else if (a.lista) {
+      estado = a.confirmado ? '<span class="estado conf">Confirmado</span>' : '<span class="estado ok">¡Hay grupo!</span>';
+      sub = textoMinimo(t);
+      filasGr = a.grupos.map(function(g){
+        return '<div class="gr' + (g.confirmado ? ' conf' : '') + '"><span><b>' + bonito(g.dia) + '</b>' + (g.hora ? ' · ' + esc(g.hora) : '') + '</span>' +
+          '<span class="gc">' + g.total + (g.total == 1 ? ' persona' : ' personas') + ' · ' + (g.confirmado ? 'confirmado' : 'pagaron ' + g.pagaron) + '</span></div>'; }).join('');
+      if (a.resto.length) filasGr += '<div class="gr esp"><span>Otros esperando</span><span class="gc">' + a.esperando.total + ' de ' + t.minimo + (a.esperando.dia ? ' · ' + bonito(a.esperando.dia) : '') + '</span></div>';
+    }
+    else { var f = t.minimo - a.esperando.total; estado = '<span class="estado falta">Falta' + (f > 1 ? 'n ' : ' ') + f + '</span>'; sub = 'Mejor día: ' + bonito(a.esperando.dia) + ' · ' + a.esperando.total + ' de ' + t.minimo + (t.juntos ? ' (o ' + t.juntos + ' si reservan juntos)' : ''); }
+    var puntos = '', llenos = a.lista ? a.grupos[0].total : a.esperando.total;
+    for (var i = 0; i < t.minimo; i++) puntos += '<span class="punto' + (i < llenos ? ' lleno' : '') + '"></span>';
+    var hg = t.hora || (a.lista ? a.grupos[0].hora : '');
+    var filaP = function(p) {
+      var dias = p.desde === (p.hasta || p.desde) ? bonito(p.desde) : bonito(p.desde) + ' a ' + bonito(p.hasta);
+      var num = numero(p.whatsapp);
+      var g = a.grupoDe(p), enGrupo = !!g;
+      var tt = { nombre: t.nombre, minimo: g ? g.minimo : t.minimo, salida: t.salida, hora: g ? g.hora : '', duracion: t.duracion, traer: t.traer, conf: !!(g && g.confirmado) };
+      var chip = enGrupo ? (p.pagado ? '<span class="pago si">Pagó</span>' : '<span class="pago no">Sin pagar</span>') : (p.pagado ? '<span class="pago si">Pagó</span>' : '');
+      var acciones = '';
+      var mio = !MI_HOSTEL || p.hostel === MI_HOSTEL;
+      if (enGrupo && num && mio) {
+        var faltan = Math.max(g.minimo - g.pagaron, 1);
+        var toca = avisoQueToca(p, g), yaAvisado = p.aviso === toca;
+        var etiquetas = { confirmado: 'Avisar: tour confirmado', pagar: 'Avisar: pasar a pagar', recibido: 'Avisar: pago recibido' };
+        acciones += btnWa(num, msg(toca, p, tt, g.dia, faltan), (yaAvisado ? 'Volver a avisar' : etiquetas[toca]), yaAvisado ? 'gris' : 'pend', p.id, toca, g.dia + '|' + (g.hora || ''));
+        if (yaAvisado) acciones += '<span class="hecho-aviso">Avisado</span>';
+        if (p.pagado && !g.confirmado) acciones += btnWa(num, msg('reembolso', p, tt, g.dia), 'Avisar: reembolso', 'gris', p.id, 'reembolso');
+      }
+      // Pagó pero el grupo se deshizo (alguien se quitó): hay que devolverle el dinero o esperar a que se complete otra vez
+      if (!enGrupo && p.pagado) {
+        var ed = a.esperando.dia, diaR = p.fijo ? rango(p).d : (ed && puede(p, ed)) ? ed : p.desde;
+        acciones += '<div class="otroHostel">Pagó, pero el grupo ya no está completo. Si no se completa, hay que devolverle el dinero.</div>';
+        if (mio && num) acciones += btnWa(num, msg('reembolso', p, tt, diaR), 'Avisar: reembolso', 'pend', p.id, 'reembolso');
+        if (mio) acciones += '<button class="marcar hecho" data-id="' + esc(p.id) + '" data-v="0">Quitar pago</button>';
+        if (!mio) acciones += '<div class="otroHostel">A esta persona le avisa ' + esc(p.hostel) + '.</div>';
+      }
+      if (!enGrupo && !p.pagado && (p.aviso === 'pagar' || p.aviso === 'espera')) {
+        acciones += '<div class="otroHostel">' + (p.aviso === 'pagar' ? 'Se le avisó que pasara a pagar, pero el grupo ya no está completo.' : 'Ya se le avisó que el grupo no está completo.') + '</div>';
+        if (mio && num) acciones += btnWa(num, msg('espera', p, tt, p.desde), p.aviso === 'espera' ? 'Volver a avisar' : 'Avisar: todavía no pagues', p.aviso === 'espera' ? 'gris' : 'pend', p.id, 'espera');
+        if (!mio) acciones += '<div class="otroHostel">A esta persona le avisa ' + esc(p.hostel) + '.</div>';
+      }
+      if (enGrupo && !mio) acciones += '<div class="otroHostel">A esta persona le avisa ' + esc(p.hostel) + '.</div>';
+      if (enGrupo && mio) acciones += '<button class="marcar' + (p.pagado ? ' hecho' : '') + '" data-fijo="' + esc(g.dia + '|' + (g.hora || '')) + '" data-id="' + esc(p.id) + '" data-v="' + (p.pagado ? '0' : '1') + '">' + (p.pagado ? 'Quitar pago' : 'Marcar pagado') + '</button>';
+      return '<div class="persona"><div class="fila1"><div class="datos"><b>' + esc(p.nombre) + '</b> · ' + p.personas + (p.personas == 1 ? ' persona' : ' personas') + ' ' + chip +
+        '<div class="det">' + esc(p.hostel) + ' · ' + dias + (p.hora && !t.hora ? ' · prefiere ' + esc(p.hora) : '') + '</div></div>' +
+        (num ? '<a class="wa" href="' + waUrl(num, '') + '" target="' + WA_DESTINO + '">WhatsApp</a>' : '') +
+        (mio ? '<button class="quitar" data-id="' + esc(p.id) + '">Quitar</button>' : '') + '</div>' +
+        (acciones ? '<div class="acciones">' + acciones + '</div>' : '') + '</div>';
+    };
+    // La gente ordenada por grupo: cada grupo con su día, su botón para el grupo de WhatsApp y sus personas; al final los que esperan
+    var gente = '';
+    a.grupos.forEach(function(g){
+      gente += '<div class="sec' + (g.confirmado ? ' conf' : '') + '">' + bonito(g.dia) + (g.hora ? ' · ' + esc(g.hora) : '') + ' · ' + g.total + (g.total == 1 ? ' persona' : ' personas') + (g.confirmado ? ' · confirmado' : '') + '</div>' +
+        avisoGrupo(t, g, false) + g.miembros.map(filaP).join('');
+    });
+    if (a.resto.length) gente += (a.grupos.length ? '<div class="sec esp">Otros esperando</div>' : '') + a.resto.map(filaP).join('');
+    if (!a.gente.length) gente = '<div class="vacio">Todavía nadie ha preguntado por este tour.</div>';
+    html += '<div class="card' + (a.lista ? ' lista' : '') + (abiertas[t.nombre] ? ' abierta' : '') + '" data-tour="' + esc(t.nombre) + '">' +
+      '<div class="top"><div class="info"><div class="nombre">' + esc(t.nombre) + '</div><div class="sub">' + sub + '</div>' + '<div class="sub">' + (a.lista ? '' : (t.hora ? 'Hora: ' + esc(t.hora) : 'Hora: de 9 am a 12 pm, la escoge el cliente') + (t.salida ? ' · ' : '')) + (t.salida ? 'Sale de ' + esc(t.salida) : '') + '</div>' + (a.lista ? '' : '<div class="puntos">' + puntos + '</div>') + '</div>' + estado + '</div>' + (filasGr ? '<div class="grupos">' + filasGr + '</div>' : '') +
+      '<div class="gente">' + gente + '</div></div>';
+  });
+  document.getElementById('lista').innerHTML = html;
+  // Huéspedes de mi hostel a los que todavía no les he mandado el mensaje que toca
+  var pend = [];
+  orden.forEach(function(o){ o.a.grupos.forEach(function(g){ g.miembros.forEach(function(p){
+    if (MI_HOSTEL && p.hostel === MI_HOSTEL && numero(p.whatsapp) && p.aviso !== avisoQueToca(p, g)) pend.push(o.t.nombre); }); }); });
+  orden.forEach(function(o){ o.a.gente.forEach(function(p){
+    if (MI_HOSTEL && p.hostel === MI_HOSTEL && numero(p.whatsapp) && !p.pagado && p.aviso === 'pagar' && !o.a.grupoDe(p)) pend.push(o.t.nombre); }); });
+  var caja = document.getElementById('pendientes');
+  if (pend.length) {
+    caja.style.display = 'block';
+    caja.textContent = 'Tienes ' + pend.length + (pend.length === 1 ? ' huésped' : ' huéspedes') + ' por avisar. Toca aquí para verlos.';
+    caja.onclick = function(){ pend.forEach(function(n){ abiertas[n] = true; }); pintar(); var b = document.querySelector('.avisa.pend'); if (b) b.scrollIntoView({ block: 'center' }); };
+  } else caja.style.display = 'none';
+  var soy = document.getElementById('soyDe');
+  soy.innerHTML = MI_HOSTEL ? 'Estás en ' + esc(MI_HOSTEL) + ' <button class="cambiar" id="cambiarHostel">cambiar</button>' : 'Casa Wolaba · Kalunay · La Tribu · El Clan';
+  var cb = document.getElementById('cambiarHostel'); if (cb) cb.onclick = mostrarElegir;
+  if (!MI_HOSTEL) mostrarElegir();
+}
+function mostrarElegir() {
+  var box = document.getElementById('elegir');
+  box.style.display = 'block';
+  var cont = document.getElementById('fMiHostel');
+  cont.innerHTML = DATOS.hostels.map(function(x){ return '<button type="button" class="chip' + (x === MI_HOSTEL ? ' sel' : '') + '" data-v="' + esc(x) + '">' + esc(x) + '</button>'; }).join('');
+  cont.onclick = function(e){ var b = e.target.closest('.chip'); if (!b) return; guardarMiHostel(b.dataset.v); box.style.display = 'none'; pintar(); };
+}
+
+document.getElementById('lista').addEventListener('click', function(e) {
+  var m = e.target.closest('.marcar');
+  if (m) { if (OCUPADO) return; OCUPADO = true; setTimeout(function(){ OCUPADO = false; }, 15000); m.textContent = '…'; llamar('pagado', { id: m.dataset.id, valor: m.dataset.v === '1', fijo: m.dataset.fijo || '' }, function(d){ DATOS = d; pintar(); }); return; }
+  var av2 = e.target.closest('.avisa');
+  if (av2) {
+    if (av2.dataset.id && av2.dataset.tipo && av2.dataset.tipo !== 'reembolso') {
+      DATOS.filas.forEach(function(f){ if (f.id === av2.dataset.id) { f.aviso = av2.dataset.tipo; if (av2.dataset.tipo === 'espera') f.fijo = ''; else if (av2.dataset.fijo && !f.fijo) f.fijo = av2.dataset.fijo; } });
+      llamar('avisado', { id: av2.dataset.id, tipo: av2.dataset.tipo, fijo: av2.dataset.fijo || '' }, function(d){ DATOS = d; pintar(); });
+      setTimeout(pintar, 300);
+    }
+    return;
+  }
+  var q = e.target.closest('.quitar');
+  if (q) {
+    if (!q.classList.contains('seguro')) { q.classList.add('seguro'); q.textContent = '¿Seguro?'; return; }
+    q.textContent = '…'; llamar('borrar', q.dataset.id, function(d){ DATOS = d; pintar(); }); return;
+  }
+  var av = e.target.closest('.avisar');
+  if (av) {
+    var texto = av.getAttribute('data-texto');
+    // Se abre WhatsApp con el mensaje ya escrito y se escoge el grupo de la lista.
+    // También queda copiado, por si WhatsApp no lo pone solo. (Todo en el mismo toque, para que Safari no lo bloquee.)
+    copiar(texto);
+    window.open(waUrl('', texto), WA_DESTINO);
+    av.textContent = 'Escoge el grupo y envía';
+    return;
+  }
+  if (e.target.closest('.wa')) return;
+  var c = e.target.closest('.card');
+  if (c) { abiertas[c.dataset.tour] = !abiertas[c.dataset.tour]; c.classList.toggle('abierta'); }
+});
+
+// --- formulario ---
+function chips(id, items, clave, alCambiar) {
+  var cont = document.getElementById(id);
+  cont.innerHTML = items.map(function(x){ return '<button type="button" class="chip' + (sel[clave] === x ? ' sel' : '') + '" data-v="' + esc(x) + '">' + esc(x) + '</button>'; }).join('');
+  cont.onclick = function(e){ var b = e.target.closest('.chip'); if (!b) return; sel[clave] = b.dataset.v; chips(id, items, clave, alCambiar); if (alCambiar) alCambiar(); };
+}
+function actualizarHora() {
+  var t = tourPorNombre(sel.tour);
+  var pide = !!sel.tour && !t.hora;
+  document.getElementById('bloqueHora').style.display = pide ? 'block' : 'none';
+  if (!pide) sel.hora = '';
+}
+function abrir() {
+  sel = { tour: '', hostel: MI_HOSTEL || sel.hostel, pers: 1, hora: '' };
+  var codSel = document.getElementById('fCod');
+  codSel.innerHTML = PAISES.map(function(x){ return '<option value="' + x[0] + '">' + (x[0] === 'otro' ? x[1] : x[0] + ' ' + x[1]) + '</option>'; }).join('');
+  codSel.value = '+506';
+  document.getElementById('fWaOtro').value = '';
+  chips('fTour', DATOS.tours.map(function(t){ return t.nombre; }), 'tour', actualizarHora);
+  chips('fHora', HORAS.concat(['Cualquier hora']), 'hora');
+  actualizarHora();
+  chips('fHostel', DATOS.hostels, 'hostel');
+  document.getElementById('fPers').textContent = 1;
+  if (SIN_CALENDARIO) {
+    document.getElementById('fDesde').placeholder = 'dd/mm/aaaa'; document.getElementById('fHasta').placeholder = 'dd/mm/aaaa';
+    var hh = hoyISO().split('-'); document.getElementById('fDesde').value = Number(hh[2]) + '/' + Number(hh[1]) + '/' + hh[0];
+  } else document.getElementById('fDesde').value = hoyISO();
+  document.getElementById('fHasta').value = '';
+  document.getElementById('fNombre').value = '';
+  document.getElementById('fWa').value = '';
+  verNumero();
+  document.getElementById('fErr').textContent = '';
+  document.getElementById('velo').classList.add('ver');
+  document.getElementById('form').classList.add('ver');
+}
+function cerrar() { document.getElementById('velo').classList.remove('ver'); document.getElementById('form').classList.remove('ver'); }
+document.getElementById('abrir').onclick = function(){ if (DATOS) abrir(); };
+document.getElementById('cancelar').onclick = cerrar;
+document.getElementById('fCod').onchange = verNumero;
+document.getElementById('fWa').oninput = verNumero;
+document.getElementById('fWaOtro').oninput = verNumero;
+document.getElementById('velo').onclick = cerrar;
+document.getElementById('menos').onclick = function(){ sel.pers = Math.max(1, sel.pers - 1); document.getElementById('fPers').textContent = sel.pers; };
+document.getElementById('mas').onclick = function(){ sel.pers = Math.min(30, sel.pers + 1); document.getElementById('fPers').textContent = sel.pers; };
+document.getElementById('guardar').onclick = function() {
+  var d = { tour: sel.tour, hostel: sel.hostel, personas: sel.pers,
+    desde: leerFecha('fDesde'), hasta: leerFecha('fHasta'),
+    nombre: document.getElementById('fNombre').value.trim(), whatsapp: armarNumero(),
+    hora: sel.hora === 'Cualquier hora' ? '' : sel.hora };
+  var pideHora = document.getElementById('bloqueHora').style.display !== 'none';
+  var err = !d.tour ? 'Escoge el tour.' : (pideHora && !sel.hora) ? 'Escoge la hora que prefiere.' : (!d.desde || d.desde === 'mal' || d.hasta === 'mal') ? 'Revisa los días. Escríbelos así: 5/12/2026.' : (d.hasta && d.hasta < d.desde) ? 'El "hasta" no puede ser antes del "desde".' : !d.nombre ? 'Pon el nombre.' : !d.whatsapp ? 'Revisa el WhatsApp: escoge el país y escribe el número completo.' : !d.hostel ? 'Escoge el hostel.' : '';
+  if (!err && (d.hasta || d.desde) < hoyISO()) err = 'Esa fecha ya pasó. Revisa los días.';
+  if (!err && DATOS.filas.some(function(f){ return f.tour === d.tour && numero(f.whatsapp) === numero(d.whatsapp); }))
+    err = 'Este WhatsApp ya está anotado en ' + d.tour + '. Si quieres cambiar sus días, quítalo y anótalo de nuevo.';
+  if (err) { document.getElementById('fErr').textContent = err; return; }
+  var b = this; b.disabled = true; b.textContent = 'Guardando…';
+  llamar('agregar', d, function(nd){ DATOS = nd; abiertas[d.tour] = true; pintar(); cerrar(); b.disabled = false; b.textContent = 'Guardar'; });
+};
+function alerta(m) {
+  var g = document.getElementById('guardar'); g.disabled = false; g.textContent = 'Guardar';
+  if (document.getElementById('form').classList.contains('ver')) { document.getElementById('fErr').textContent = m; return; }
+  if (DATOS) pintar();
+  document.getElementById('lista').insertAdjacentHTML('afterbegin', '<div class="vacio" style="color:#b42318">' + esc(m) + '</div>');
+}
+
+llamar('obtenerDatos', null, function(d){ DATOS = d; pintar(); });
+document.addEventListener('visibilitychange', function(){
+  if (!document.hidden && DATOS && !document.getElementById('form').classList.contains('ver')) llamar('obtenerDatos', null, function(d){ DATOS = d; pintar(); });
+});
+setInterval(function(){ if (DATOS && !document.hidden && !document.getElementById('form').classList.contains('ver')) llamar('obtenerDatos', null, function(d){ DATOS = d; pintar(); }); }, 60000);
+</script>
+</body>
+</html>
