@@ -340,9 +340,14 @@ function msg(tipo, p, t, dia, faltan) {
     'Hi ' + n + '! The group for ' + tour + ' on ' + en + ' is now full. Please stop by the ' + h + ' front desk to pay and save your spot.' + salEN + ' The tour is confirmed once at least ' + t.minimo + (t.minimo == 1 ? ' person has' : ' people have') + ' paid. If it doesn’t come together, you’ll get a full refund.';
   if (tipo === 'recibido') return '¡Gracias, ' + n + '! Recibimos tu pago para ' + tour + ' el ' + es + '. Para confirmar el tour todavía falta' + (faltan > 1 ? 'n ' + faltan + ' personas' : ' 1 persona') + ' por pagar. Apenas paguen, te mandamos la confirmación con el link para guardarlo en tu calendario. Si el grupo no se completa, te devolvemos tu dinero.\n\n' +
     'Thanks, ' + n + '! We’ve received your payment for ' + tour + ' on ' + en + '. We’re still waiting on ' + faltan + ' more ' + (faltan > 1 ? 'people' : 'person') + ' to pay before the tour is confirmed. As soon as they do, we’ll send you the confirmation with a link to add it to your calendar. If the group doesn’t come together, you’ll get a full refund.';
-  if (tipo === 'confirmado') return '¡Tour confirmado, ' + n + '! ' + tour + ' el ' + es + ': el grupo ya está completo.' + (salES || ' En la recepción te dan la hora y el punto de salida.') + '\n\n' +
-    'Your tour is confirmed, ' + n + '! ' + tour + ' on ' + en + ': the group is all set.' + (salEN || ' The front desk will give you the meeting time and place.') +
-    '\n\nGuárdalo en tu calendario / Add it to your calendar:\nGoogle: ' + linkGoogle(t, dia) + (API_URL ? '\niPhone / Mac / Outlook: ' + API_URL + '?ics=' + encodeURIComponent(p.id) : '');
+  if (tipo === 'confirmado') {
+    var dES = tour + ' · ' + es + (t.hora ? ' · ' + t.hora : '') + (t.salida ? ' · sale de ' + t.salida : '');
+    var dEN = tour + ' · ' + en + (t.hora ? ' · ' + t.hora : '') + (t.salida ? ' · leaves from ' + t.salida : '');
+    var cal = API_URL ? API_URL + '?cal=' + encodeURIComponent(p.id) : linkGoogle(t, dia);
+    return '¡Tour confirmado, ' + n + '! ' + dES + '.' + (t.hora && t.salida ? '' : ' En la recepción te damos los detalles.') + '\n' +
+      'Your tour is confirmed! ' + dEN + '.' + (t.hora && t.salida ? '' : ' The front desk will give you the details.') + '\n\n' +
+      'Guárdalo en tu calendario / Add it to your calendar:\n' + cal;
+  }
   if (tipo === 'espera') return '¡Hola ' + n + '! Una persona del grupo para ' + tour + ' canceló, así que por ahora falta gente. Todavía no pases a pagar: te avisamos apenas se complete el grupo.\n\n' +
     'Hi ' + n + '! Someone in the ' + tour + ' group canceled, so we’re short on people for now. Please hold off on paying. We’ll let you know as soon as the group is full again.';
   return 'Hola ' + n + ', el grupo para ' + tour + ' el ' + es + ' no se completó, así que el tour no se va a realizar. Pasa a la recepción de ' + h + ' por tu reembolso. ¡Disculpa las molestias!\n\n' +
